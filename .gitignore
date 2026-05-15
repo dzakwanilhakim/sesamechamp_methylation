@@ -1,0 +1,21 @@
+# Directories
+/data/
+/logs/
+
+# R workspace / serialized objects
+*.RData
+*.Rdata
+*.rda
+*.Rda
+*.rds
+*.Rds
+
+# Optional common R temporary/history files
+.Rhistory
+.Rapp.history
+.Rproj.user/
+
+# Optional cache/output folders
+.Rcache/
+cache/
+tmp/

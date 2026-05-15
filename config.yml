@@ -1,0 +1,83 @@
+# HNSCC Methylation Preprocessing Pipeline Config
+# All paths are RELATIVE to the project root (where you run Rscript from)
+
+paths:
+  # Input data. The IDAT directory must contain:
+  #   - all *_Red.idat and *_Grn.idat files
+  #   - exactly one .csv sample sheet
+  # The CSV must have columns: Sample_Name, Sentrix_ID, Sentrix_Position
+  # (Sentrix_ID already includes the GSM prefix, e.g. "GSM2319952_3998928045")
+  idat_dir:           "data/IDAT_DATA"
+
+  # Utility scripts (sourced by both stages)
+  utils_preprocessing: "R/utils_preprocessing.R"
+  utils_basic:         "R/utils_basic_function.R"
+  utils_misc:          "R/utils.r"
+
+  # Stage outputs
+  sesame_out:          "results/B_sesame.rda"
+  champ_out:           "results/methylset_idat_clean.rda"
+
+  # QC plots (stage 1, optional)
+  qc_dir:              "qc"
+
+  # Logs
+  log_dir:             "logs"
+
+# Stage 1: SeSAMe
+sesame:
+  # pOOBAH detection p-value threshold (NA out probes with p > this)
+  poobah_pval: 0.01
+  # Dye bias correction method: "linear" (dyeBiasL) or "nonlinear" (dyeBiasNL)
+  dye_bias_method: "nonlinear"
+  # Whether to generate QC plots (QQ before/after dye-bias on a small subset)
+  qc_plots: true
+  qc_seed: 123
+  qc_n_samples: 5
+  # Names of the CSV columns used to reconstruct the IDAT prefix and to
+  # rename samples in the beta matrix. The IDAT prefix is built as
+  #   paste(<sentrix_id_col>, <sentrix_pos_col>, sep = "_")
+  # and is expected to match names(ssets) from sesame_read().
+  sample_name_col:     "Sample_Name"
+  sentrix_id_col:      "Sentrix_ID"
+  sentrix_pos_col:     "Sentrix_Position"
+
+# Stage 2: ChAMP
+champ:
+  # Which arraytypes to import. The original code imports both; the merged matrix
+  # is then filtered as 450K. Keep "both" to match the original behavior, or set
+  # just "450K" / "EPIC" to process only one platform.
+  arraytypes: ["450K", "EPIC"]
+  # The arraytype passed to champ.filter() on the merged matrix.
+  # Original pipeline uses "450K" here even though the matrix contains EPIC probes.
+  filter_arraytype: "450K"
+
+  filter:
+    autoimpute:      false
+    filterDetP:      true
+    ProbeCutoff:     0.01
+    SampleCutoff:    0.05
+    detPcut:         0.01
+    filterBeads:     true
+    beadCutoff:      0.05
+    filterNoCG:      true
+    filterSNPs:      true
+    filterMultiHit:  true
+    filterXY:        true
+    fixOutlier:      false
+
+  # Beta-value clipping (replaces 0/1 with eps / 1-eps before imputation)
+  beta_eps: 1.0e-6
+
+  # ChAMP imputation. Original code runs it twice (SampleCutoff 0.10 and 0.05)
+  # and uses the 0.10 result as the final output. Both are reported in logs.
+  impute:
+    method:        "Combine"
+    k:             10
+    ProbeCutoff:   0.01
+    SampleCutoff_primary:   0.10   # final output uses this
+    SampleCutoff_secondary: 0.05   # reported for comparison only
+
+  # Optional: log distribution of this column in the final pd (if present).
+  # Set to null to skip.
+  log_distribution_col: "Tumor_grade_simplified"
